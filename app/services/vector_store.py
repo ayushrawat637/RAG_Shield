@@ -1,0 +1,59 @@
+from qdrant_client.models import PointStruct
+from uuid import uuid4
+from qdrant_client import QdrantClient
+from qdrant_client.models import Distance, VectorParams
+
+client = QdrantClient(path="data/qdrant")
+
+COLLECTION_NAME = "documents"
+
+
+def create_collection():
+    if not client.collection_exists(COLLECTION_NAME):
+        client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=VectorParams(
+                size=384,
+                distance=Distance.COSINE
+            )
+        )
+
+    print("Collection is ready!")
+
+def store_embeddings(chunks, embeddings, tenant_id, document_id):
+    points = []
+
+    for chunk, embedding in zip(chunks, embeddings):
+        point = PointStruct(
+            id=str(uuid4()),
+            vector=embedding,
+            payload={
+                "text": chunk,
+                "tenant_id": tenant_id,
+                "document_id": document_id
+            }
+        )
+
+        points.append(point)
+
+    client.upsert(
+        collection_name=COLLECTION_NAME,
+        points=points
+    )
+
+    print(f"{len(points)} chunks stored successfully!")
+
+def search_embeddings(query_embedding, limit=3):
+    results = client.query_points(
+        collection_name=COLLECTION_NAME,
+        query=query_embedding,
+        limit=limit,
+        score_threshold=0.6
+    )
+
+    return results.points
+
+
+if __name__ == "__main__":
+    create_collection()
+    client.close()
