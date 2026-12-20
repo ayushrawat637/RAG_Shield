@@ -2,9 +2,29 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from app.services.embeddings import generate_embeddings
 from app.services.vector_store import search_embeddings
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from app.services.database import authenticate_user
 
 app = FastAPI(title="RAG_Shield")
+security = HTTPBasic()
 
+def get_current_user(
+    credentials: HTTPBasicCredentials = Depends(security)
+):
+    user = authenticate_user(
+        credentials.username,
+        credentials.password
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={"WWW-Authenticate": "Basic"}
+        )
+
+    return user
 
 @app.get("/")
 def home():
@@ -21,12 +41,17 @@ class SearchRequest(BaseModel):
 
 
 @app.post("/search")
-def search(request: SearchRequest):
-    query_embedding = generate_embeddings(
-        [request.question]
-    )[0]
+def search(
+    request: SearchRequest,
+    user=Depends(get_current_user)
+):
+    query_embedding = generate_embeddings([request.question])[0]
 
-    results = search_embeddings(query_embedding)
+    results = search_embeddings(
+        query_embedding,
+        tenant_id=user["tenant_id"],
+        role=user["role"]
+    )
 
     response = []
 
