@@ -48,7 +48,7 @@ def search_embeddings(query_embedding, limit=3):
         collection_name=COLLECTION_NAME,
         query=query_embedding,
         limit=limit,
-        score_threshold=0.6
+        score_threshold=0.4
     )
 
     return results.points
