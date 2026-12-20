@@ -66,8 +66,8 @@ def update_document_roles(tenant_id, document_id, allowed_roles):
     )
 
     print(f"Permissions updated for {document_id}")
-    
-def search_embeddings(query_embedding, tenant_id, limit=3):
+
+def search_embeddings(query_embedding, tenant_id, role, limit=3):
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=query_embedding,
@@ -76,6 +76,10 @@ def search_embeddings(query_embedding, tenant_id, limit=3):
                 FieldCondition(
                     key="tenant_id",
                     match=MatchValue(value=tenant_id)
+                ),
+                FieldCondition(
+                    key="allowed_roles",
+                    match=MatchValue(value=role)
                 )
             ]
         ),
