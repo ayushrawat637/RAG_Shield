@@ -1,3 +1,4 @@
+from app.services.llm import build_prompt, generate_answer
 from fastapi import FastAPI
 from pydantic import BaseModel
 from app.services.embeddings import generate_embeddings
@@ -66,4 +67,47 @@ def search(
     return {
         "question": request.question,
         "results": response
+    }
+
+@app.post("/ask")
+def ask(
+    request: SearchRequest,
+    user=Depends(get_current_user)
+):
+    query_embedding = generate_embeddings([request.question])[0]
+
+    results = search_embeddings(
+        query_embedding,
+        tenant_id=user["tenant_id"],
+        role=user["role"]
+    )
+
+    if not results:
+        return {
+            "question": request.question,
+            "answer": "Insufficient authorized information.",
+            "sources": []
+        }
+
+    context = "\n\n".join(
+        result.payload["text"] for result in results
+    )
+
+    prompt = build_prompt(request.question, context)
+
+    answer = generate_answer(prompt)
+
+    sources = []
+
+    for result in results:
+        sources.append({
+            "document_id": result.payload["document_id"],
+            "tenant_id": result.payload["tenant_id"],
+            "score": result.score
+        })
+
+    return {
+        "question": request.question,
+        "answer": answer,
+        "sources": sources
     }
