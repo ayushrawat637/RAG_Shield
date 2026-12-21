@@ -1,3 +1,4 @@
+from app.services.audit import log_event
 from app.services.llm import build_prompt, generate_answer
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -24,6 +25,15 @@ def get_current_user(
             detail="Invalid username or password",
             headers={"WWW-Authenticate": "Basic"}
         )
+
+    log_event(
+        username=user["username"],
+        tenant_id=user["tenant_id"],
+        role=user["role"],
+        action="AUTH",
+        status="SUCCESS",
+        details="Authentication successful"
+    )
 
     return user
 

@@ -38,6 +38,19 @@ def create_tables():
             )
         """)
 
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT,
+                tenant_id TEXT,
+                role TEXT,
+                action TEXT NOT NULL,
+                status TEXT NOT NULL,
+                details TEXT,
+                timestamp TEXT NOT NULL
+            )
+        """)
+
         connection.commit()
         print("Database tables created successfully!")
 
