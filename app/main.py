@@ -1,16 +1,20 @@
 from app.services.audit import log_event
 from app.services.llm import build_prompt, generate_answer
-from fastapi import FastAPI
-from pydantic import BaseModel
+from app.services.prompt_guard import detect_prompt_injection
 from app.services.embeddings import generate_embeddings
 from app.services.vector_store import search_embeddings
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from app.services.database import authenticate_user
+
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel
+
 
 app = FastAPI(title="RAG_Shield")
 security = HTTPBasic()
 
+
+# Authentication
 def get_current_user(
     credentials: HTTPBasicCredentials = Depends(security)
 ):
@@ -20,6 +24,15 @@ def get_current_user(
     )
 
     if user is None:
+        log_event(
+            username=credentials.username,
+            tenant_id=None,
+            role=None,
+            action="AUTH",
+            status="FAILED",
+            details="Invalid username or password"
+        )
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
@@ -37,26 +50,73 @@ def get_current_user(
 
     return user
 
+
+# Admin authorization
+def require_admin(user=Depends(get_current_user)):
+    if user["role"] != "admin":
+        log_event(
+            username=user["username"],
+            tenant_id=user["tenant_id"],
+            role=user["role"],
+            action="ACCESS_DENIED",
+            status="BLOCKED",
+            details="Admin privileges required"
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required"
+        )
+
+    return user
+
+
+# Prompt injection protection
+def check_prompt(question, user):
+    if detect_prompt_injection(question):
+        log_event(
+            username=user["username"],
+            tenant_id=user["tenant_id"],
+            role=user["role"],
+            action="PROMPT_INJECTION",
+            status="BLOCKED",
+            details="Suspicious instruction detected"
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Suspicious prompt detected"
+        )
+
+
+# Home endpoint
 @app.get("/")
 def home():
     return {"message": "Welcome to RAG_Shield"}
 
 
+# Health endpoint
 @app.get("/health")
 def health():
     return {"status": "healthy"}
 
 
+# Request model
 class SearchRequest(BaseModel):
     question: str
 
 
+# Search endpoint
 @app.post("/search")
 def search(
     request: SearchRequest,
     user=Depends(get_current_user)
 ):
-    query_embedding = generate_embeddings([request.question])[0]
+    check_prompt(request.question, user)
+
+    query_embedding = generate_embeddings(
+        [request.question]
+    )[0]
 
     results = search_embeddings(
         query_embedding,
@@ -74,17 +134,32 @@ def search(
             "document_id": result.payload["document_id"]
         })
 
+    log_event(
+        username=user["username"],
+        tenant_id=user["tenant_id"],
+        role=user["role"],
+        action="SEARCH",
+        status="SUCCESS" if response else "NO_RESULTS",
+        details=f"Retrieved {len(response)} chunks"
+    )
+
     return {
         "question": request.question,
         "results": response
     }
 
+
+# Ask endpoint
 @app.post("/ask")
 def ask(
     request: SearchRequest,
     user=Depends(get_current_user)
 ):
-    query_embedding = generate_embeddings([request.question])[0]
+    check_prompt(request.question, user)
+
+    query_embedding = generate_embeddings(
+        [request.question]
+    )[0]
 
     results = search_embeddings(
         query_embedding,
@@ -93,6 +168,15 @@ def ask(
     )
 
     if not results:
+        log_event(
+            username=user["username"],
+            tenant_id=user["tenant_id"],
+            role=user["role"],
+            action="ASK",
+            status="NO_RESULTS",
+            details="No authorized chunks retrieved"
+        )
+
         return {
             "question": request.question,
             "answer": "Insufficient authorized information.",
@@ -115,6 +199,15 @@ def ask(
             "tenant_id": result.payload["tenant_id"],
             "score": result.score
         })
+
+    log_event(
+        username=user["username"],
+        tenant_id=user["tenant_id"],
+        role=user["role"],
+        action="ASK",
+        status="SUCCESS",
+        details=f"Processed {len(sources)} authorized chunks"
+    )
 
     return {
         "question": request.question,
