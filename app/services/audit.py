@@ -40,4 +40,20 @@ def log_event(
 
     finally:
         connection.close()
-        
+
+def get_audit_logs(tenant_id, limit=50):
+    connection = get_connection()
+
+    try:
+        rows = connection.execute("""
+            SELECT *
+            FROM audit_logs
+            WHERE tenant_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+        """, (tenant_id, limit)).fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        connection.close()

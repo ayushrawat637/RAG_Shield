@@ -1,4 +1,4 @@
-from app.services.audit import log_event
+from app.services.audit import log_event, get_audit_logs
 from app.services.llm import build_prompt, generate_answer
 from app.services.prompt_guard import detect_prompt_injection
 from app.services.embeddings import generate_embeddings
@@ -7,8 +7,7 @@ from app.services.database import authenticate_user
 
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import BaseModel
-
+from pydantic import BaseModel, Field, field_validator
 
 app = FastAPI(title="RAG_Shield")
 security = HTTPBasic()
@@ -103,7 +102,19 @@ def health():
 
 # Request model
 class SearchRequest(BaseModel):
-    question: str
+    question: str = Field(
+        min_length=1,
+        max_length=1000,
+        strict=True
+    )
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def validate_question(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+
+        return value
 
 
 # Search endpoint
@@ -213,4 +224,16 @@ def ask(
         "question": request.question,
         "answer": answer,
         "sources": sources
+    }
+
+@app.get("/audit-logs")
+def audit_logs(user=Depends(require_admin)):
+    logs = get_audit_logs(
+        tenant_id=user["tenant_id"]
+    )
+
+    return {
+        "tenant_id": user["tenant_id"],
+        "total_logs": len(logs),
+        "logs": logs
     }
