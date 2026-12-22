@@ -1,5 +1,6 @@
-from app.services.security import hash_password, verify_password
 import sqlite3
+
+from app.services.security import hash_password, verify_password
 
 DATABASE_PATH = "data/ragshield.db"
 

@@ -1,13 +1,13 @@
-from app.services.audit import log_event, get_audit_logs
-from app.services.llm import build_prompt, generate_answer
-from app.services.prompt_guard import detect_prompt_injection
-from app.services.embeddings import generate_embeddings
-from app.services.vector_store import search_embeddings
-from app.services.database import authenticate_user
-
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field, field_validator
+
+from app.services.audit import get_audit_logs, log_event
+from app.services.database import authenticate_user
+from app.services.embeddings import generate_embeddings
+from app.services.llm import build_prompt, generate_answer
+from app.services.prompt_guard import detect_prompt_injection
+from app.services.vector_store import search_embeddings
 
 app = FastAPI(title="RAG_Shield")
 security = HTTPBasic()

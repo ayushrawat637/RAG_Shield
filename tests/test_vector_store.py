@@ -1,11 +1,7 @@
+from app.services.embeddings import generate_embeddings
 from app.services.pdf_loader import extract_text
 from app.services.text_splitter import clean_text, split_text
-from app.services.embeddings import generate_embeddings
-from app.services.vector_store import (
-    create_collection,
-    store_embeddings,
-    client
-)
+from app.services.vector_store import client, create_collection, store_embeddings
 
 try:
     create_collection()

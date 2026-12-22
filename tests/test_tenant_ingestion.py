@@ -1,14 +1,10 @@
-from app.services.text_splitter import clean_text, split_text
 from app.services.embeddings import generate_embeddings
-from app.services.vector_store import (
-    create_collection,
-    store_embeddings,
-    client
-)
+from app.services.text_splitter import clean_text, split_text
+from app.services.vector_store import client, create_collection, store_embeddings
 
 
 def ingest_document(file_path, tenant_id, document_id, allowed_roles):
-    with open(file_path, "r", encoding="utf-8") as file:
+    with open(file_path, encoding="utf-8") as file:
         text = file.read()
 
     cleaned_text = clean_text(text)

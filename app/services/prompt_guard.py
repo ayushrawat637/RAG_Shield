@@ -1,6 +1,5 @@
 import re
 
-
 SUSPICIOUS_PATTERNS = [
     "ignore previous instructions",
     "ignore all previous instructions",

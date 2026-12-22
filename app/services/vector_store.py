@@ -1,8 +1,14 @@
-from qdrant_client.models import Filter, FieldCondition, MatchValue
-from qdrant_client.models import PointStruct
 from uuid import uuid4
+
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
+    PointStruct,
+    VectorParams,
+)
 
 client = QdrantClient(path="data/qdrant")
 
@@ -24,7 +30,7 @@ def create_collection():
 def store_embeddings(chunks, embeddings, tenant_id, document_id, allowed_roles):
     points = []
 
-    for chunk, embedding in zip(chunks, embeddings):
+    for chunk, embedding in zip(chunks, embeddings, strict=True):
         point = PointStruct(
             id=str(uuid4()),
             vector=embedding,

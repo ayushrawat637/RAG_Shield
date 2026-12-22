@@ -1,6 +1,7 @@
-import streamlit as st
-import requests
+
 import pandas as pd
+import requests
+import streamlit as st
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -9,6 +10,7 @@ st.set_page_config(
     page_icon="🛡️",
     layout="wide"
 )
+
 # Custom UI styling
 st.markdown("""
     <style>
@@ -118,7 +120,6 @@ else:
         if st.button("Logout", width="stretch"):
 
             st.session_state.clear()
-
             st.rerun()
 
         st.divider()
@@ -178,94 +179,95 @@ else:
             with st.chat_message("user"):
                 st.write(question)
 
-            with st.chat_message("assistant"):
+            with (
+                st.chat_message("assistant"),
+                st.spinner("Searching authorized documents...")
+            ):
 
-                with st.spinner("Searching authorized documents..."):
+                try:
 
-                    try:
+                    response = requests.post(
+                        f"{API_URL}/ask",
+                        json={"question": question},
+                        auth=(
+                            st.session_state["username"],
+                            st.session_state["password"]
+                        ),
+                        timeout=120
+                    )
 
-                        response = requests.post(
-                            f"{API_URL}/ask",
-                            json={"question": question},
-                            auth=(
-                                st.session_state["username"],
-                                st.session_state["password"]
-                            ),
-                            timeout=120
-                        )
+                    if response.status_code == 200:
 
-                        if response.status_code == 200:
+                        result = response.json()
 
-                            result = response.json()
+                        answer = result["answer"]
+                        sources = result.get("sources", [])
 
-                            answer = result["answer"]
-                            sources = result.get("sources", [])
+                        st.write(answer)
 
-                            st.write(answer)
+                        if sources:
 
-                            if sources:
+                            with st.expander("Document Sources"):
+                                st.json(sources)
 
-                                with st.expander("Document Sources"):
-                                    st.json(sources)
+                        st.session_state["messages"].append({
+                            "role": "assistant",
+                            "content": answer,
+                            "sources": sources
+                        })
 
-                            st.session_state["messages"].append({
-                                "role": "assistant",
-                                "content": answer,
-                                "sources": sources
-                            })
-
-                        elif response.status_code == 400:
-
-                            st.error(
-                                "Request rejected. Invalid or potentially unsafe input."
-                            )
-
-                        elif response.status_code == 401:
-
-                            st.session_state.clear()
-                            st.rerun()
-
-                        elif response.status_code == 403:
-
-                            st.error(
-                                "Access denied. Insufficient permissions."
-                            )
-
-                        elif response.status_code == 422:
-
-                            st.error(
-                                "Invalid question. Please check your input."
-                            )
-
-                        elif response.status_code == 429:
-
-                            st.error(
-                                "Too many requests. Please try again later."
-                            )
-
-                        elif response.status_code == 500:
-
-                            st.error("Internal server error.")
-
-                        else:
-
-                            st.error("Unable to generate answer.")
-
-                    except requests.exceptions.Timeout:
+                    elif response.status_code == 400:
 
                         st.error(
-                            "Request timed out. Please try again."
+                            "Request rejected. Invalid or potentially unsafe input."
                         )
 
-                    except requests.exceptions.ConnectionError:
+                    elif response.status_code == 401:
 
-                        st.error("Backend server is unavailable.")
+                        st.session_state.clear()
+                        st.rerun()
 
-                    except requests.exceptions.RequestException:
+                    elif response.status_code == 403:
 
                         st.error(
-                            "An unexpected connection error occurred."
+                            "Access denied. Insufficient permissions."
                         )
+
+                    elif response.status_code == 422:
+
+                        st.error(
+                            "Invalid question. Please check your input."
+                        )
+
+                    elif response.status_code == 429:
+
+                        st.error(
+                            "Too many requests. Please try again later."
+                        )
+
+                    elif response.status_code == 500:
+
+                        st.error("Internal server error.")
+
+                    else:
+
+                        st.error("Unable to generate answer.")
+
+                except requests.exceptions.Timeout:
+
+                    st.error(
+                        "Request timed out. Please try again."
+                    )
+
+                except requests.exceptions.ConnectionError:
+
+                    st.error("Backend server is unavailable.")
+
+                except requests.exceptions.RequestException:
+
+                    st.error(
+                        "An unexpected connection error occurred."
+                    )
 
     # Admin-only Audit Logs page
     elif page == "Audit Logs":

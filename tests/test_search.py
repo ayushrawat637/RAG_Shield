@@ -1,5 +1,5 @@
 from app.services.embeddings import generate_embeddings
-from app.services.vector_store import search_embeddings, client
+from app.services.vector_store import client, search_embeddings
 
 try:
     question = input("Enter your question: ")

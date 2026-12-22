@@ -1,7 +1,4 @@
-from app.services.vector_store import (
-    update_document_roles,
-    client
-)
+from app.services.vector_store import client, update_document_roles
 
 try:
     update_document_roles(

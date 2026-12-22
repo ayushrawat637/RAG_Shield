@@ -1,6 +1,6 @@
+from app.services.embeddings import generate_embeddings
 from app.services.pdf_loader import extract_text
 from app.services.text_splitter import clean_text, split_text
-from app.services.embeddings import generate_embeddings
 
 
 def test_ingestion():

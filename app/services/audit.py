@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from app.services.database import get_connection
 
 
@@ -13,7 +14,7 @@ def log_event(
     connection = get_connection()
 
     try:
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
 
         connection.execute("""
             INSERT INTO audit_logs (
