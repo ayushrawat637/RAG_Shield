@@ -237,3 +237,11 @@ def audit_logs(user=Depends(require_admin)):
         "total_logs": len(logs),
         "logs": logs
     }
+
+@app.get("/me")
+def get_me(current_user=Depends(get_current_user)):
+    return {
+        "username": current_user["username"],
+        "tenant_id": current_user["tenant_id"],
+        "role": current_user["role"]
+    }
