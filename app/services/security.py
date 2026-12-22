@@ -1,5 +1,8 @@
+
 import hashlib
 import secrets
+
+from app.config import HASH_ITERATIONS
 
 
 def hash_password(password):
@@ -9,27 +12,27 @@ def hash_password(password):
         "sha256",
         password.encode(),
         salt.encode(),
-        600000
+        HASH_ITERATIONS
     ).hex()
 
     return salt + ":" + password_hash
 
+
 def verify_password(password, stored_hash):
-    salt, original_hash = stored_hash.split(":", 1)
+    try:
+        salt, original_hash = stored_hash.split(":", 1)
 
-    new_hash = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode(),
-        salt.encode(),
-        600000
-    ).hex()
+        if not salt or not original_hash:
+            return False
 
-    return secrets.compare_digest(new_hash, original_hash)
+        new_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode(),
+            salt.encode(),
+            HASH_ITERATIONS
+        ).hex()
 
-if __name__ == "__main__":
-    stored_hash = hash_password("Admin@123")
+        return secrets.compare_digest(new_hash, original_hash)
 
-    print("Stored hash:", stored_hash)
-
-    print(verify_password("Admin@123", stored_hash))
-    print(verify_password("WrongPassword", stored_hash))
+    except (ValueError, AttributeError, TypeError):
+        return False

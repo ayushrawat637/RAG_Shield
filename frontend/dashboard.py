@@ -3,11 +3,11 @@ import pandas as pd
 import requests
 import streamlit as st
 
-API_URL = "http://127.0.0.1:8000"
+from app.config import API_URL
 
 st.set_page_config(
     page_title="RAG_Shield",
-    page_icon="🛡️",
+    page_icon="\U0001F6E1\uFE0F",
     layout="wide"
 )
 
@@ -41,7 +41,7 @@ st.markdown("""
 if "logged_in" not in st.session_state:
     st.session_state["logged_in"] = False
 
-st.title("🛡️ RAG_Shield")
+st.title("\U0001F6E1\uFE0F RAG_Shield")
 st.subheader("Secure Multi-Tenant RAG System")
 
 st.divider()
@@ -91,6 +91,11 @@ if not st.session_state["logged_in"]:
                     elif response.status_code == 401:
                         st.error("Invalid username or password.")
 
+                    elif response.status_code == 429:
+                        st.error(
+                            "Too many login attempts. Please try again later."
+                        )
+
                     else:
                         st.error("Authentication failed.")
 
@@ -104,7 +109,7 @@ else:
     # Sidebar
     with st.sidebar:
 
-        st.header("👤 User Profile")
+        st.header("\U0001F464 User Profile")
 
         st.write("Username:", st.session_state["username"])
         st.write("Tenant:", st.session_state["tenant_id"])
@@ -277,7 +282,7 @@ else:
             st.error("Access denied. Admin privileges required.")
             st.stop()
 
-        st.header("📋 Audit Logs")
+        st.header("\U0001F4CB Audit Logs")
 
         st.write("Tenant:", st.session_state["tenant_id"])
 
@@ -328,6 +333,12 @@ else:
 
                     st.error(
                         "Access denied. Admin privileges required."
+                    )
+
+                elif response.status_code == 429:
+
+                    st.error(
+                        "Too many requests. Please try again later."
                     )
 
                 else:

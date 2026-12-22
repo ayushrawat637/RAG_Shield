@@ -1,8 +1,9 @@
+
 import sqlite3
+from getpass import getpass
 
+from app.config import DATABASE_PATH
 from app.services.security import hash_password, verify_password
-
-DATABASE_PATH = "data/ragshield.db"
 
 
 def get_connection():
@@ -11,6 +12,7 @@ def get_connection():
     connection.execute("PRAGMA foreign_keys = ON")
 
     return connection
+
 
 def create_tables():
     connection = get_connection()
@@ -58,6 +60,7 @@ def create_tables():
     finally:
         connection.close()
 
+
 def create_tenant(tenant_id, name):
     connection = get_connection()
 
@@ -72,6 +75,8 @@ def create_tenant(tenant_id, name):
 
     finally:
         connection.close()
+
+
 def create_user(username, password, tenant_id, role):
     connection = get_connection()
 
@@ -91,6 +96,7 @@ def create_user(username, password, tenant_id, role):
     finally:
         connection.close()
 
+
 def get_user(username):
     connection = get_connection()
 
@@ -105,6 +111,7 @@ def get_user(username):
     finally:
         connection.close()
 
+
 def authenticate_user(username, password):
     user = get_user(username)
 
@@ -116,44 +123,68 @@ def authenticate_user(username, password):
 
     return user
 
+
+def update_password(username, new_password):
+    if len(new_password) < 12:
+        raise ValueError("Password must contain at least 12 characters.")
+
+    connection = get_connection()
+
+    try:
+        password_hash = hash_password(new_password)
+
+        cursor = connection.execute("""
+            UPDATE users
+            SET password_hash = ?
+            WHERE username = ?
+        """, (password_hash, username))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
+
+
 if __name__ == "__main__":
+
     create_tables()
 
     create_tenant("company_1", "Company 1")
     create_tenant("company_2", "Company 2")
 
-    create_user("admin1", "Admin@123", "company_1", "admin")
-    create_user("hr1", "HR@123", "company_1", "hr")
-    create_user("employee1", "Emp@123", "company_1", "employee")
+    demo_users = [
+        ("admin1", "company_1", "admin"),
+        ("hr1", "company_1", "hr"),
+        ("employee1", "company_1", "employee"),
+        ("admin2", "company_2", "admin"),
+        ("hr2", "company_2", "hr"),
+        ("employee2", "company_2", "employee"),
+    ]
 
-    create_user("admin2", "Admin@456", "company_2", "admin")
-    create_user("hr2", "HR@456", "company_2", "hr")
-    create_user("employee2", "Emp@456", "company_2", "employee")
-    user = get_user("admin1")
+    for username, tenant_id, role in demo_users:
 
-    print("Username:", user["username"])
-    print("Tenant ID:", user["tenant_id"])
-    print("Role:", user["role"])
+        if get_user(username) is not None:
+            print(f"User {username} already exists.")
+            continue
 
-    user = authenticate_user("admin1", "Admin@123")
+        while True:
 
-    if user is not None:
-        print("Authentication successful!")
-        print("Tenant ID:", user["tenant_id"])
-        print("Role:", user["role"])
-    else:
-        print("Invalid username or password!")
+            password = getpass(f"Enter password for {username}: ")
 
-    user = authenticate_user("admin1", "WrongPassword")
+            if len(password) < 12:
+                print("Password must contain at least 12 characters.")
+                continue
 
-    if user is None:
-        print("Wrong password rejected!")
-    else:
-        print("Security test failed!")
+            confirm_password = getpass("Confirm password: ")
 
-    user = authenticate_user("unknown_user", "Admin@123")
+            if password != confirm_password:
+                print("Passwords do not match. Try again.")
+                continue
 
-    if user is None:
-        print("Unknown user rejected!")
-    else:
-        print("Security test failed!")
+            break
+
+        create_user(username, password, tenant_id, role)
+
+    print("Database initialization completed successfully!")

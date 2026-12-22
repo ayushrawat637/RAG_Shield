@@ -1,22 +1,60 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field, field_validator
 
+from app.config import (
+    ASK_RATE_LIMIT,
+    AUDIT_RATE_LIMIT,
+    AUTH_RATE_LIMIT,
+    FAILED_AUTH_RATE_LIMIT,
+    RATE_LIMIT_WINDOW,
+    SEARCH_RATE_LIMIT,
+)
 from app.services.audit import get_audit_logs, log_event
 from app.services.database import authenticate_user
 from app.services.embeddings import generate_embeddings
 from app.services.llm import build_prompt, generate_answer
 from app.services.prompt_guard import detect_prompt_injection
+from app.services.rate_limiter import is_rate_limited
 from app.services.vector_store import search_embeddings
 
 app = FastAPI(title="RAG_Shield")
 security = HTTPBasic()
 
 
+# Rate limiting
+def enforce_rate_limit(key, max_requests, user=None):
+    if is_rate_limited(key, max_requests):
+        if user is not None:
+            log_event(
+                username=user["username"],
+                tenant_id=user["tenant_id"],
+                role=user["role"],
+                action="RATE_LIMIT",
+                status="BLOCKED",
+                details="Request limit exceeded"
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests. Please try again later.",
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW)}
+        )
+
+
 # Authentication
 def get_current_user(
+    request: Request,
     credentials: HTTPBasicCredentials = Depends(security)
 ):
+    client_ip = request.client.host if request.client else "unknown"
+
+    enforce_rate_limit(
+        key=f"auth:{client_ip}",
+        max_requests=AUTH_RATE_LIMIT
+    )
+
     user = authenticate_user(
         credentials.username,
         credentials.password
@@ -30,6 +68,11 @@ def get_current_user(
             action="AUTH",
             status="FAILED",
             details="Invalid username or password"
+        )
+
+        enforce_rate_limit(
+            key=f"auth_failed:{client_ip}",
+            max_requests=FAILED_AUTH_RATE_LIMIT
         )
 
         raise HTTPException(
@@ -123,6 +166,12 @@ def search(
     request: SearchRequest,
     user=Depends(get_current_user)
 ):
+    enforce_rate_limit(
+        key=f"search:{user['user_id']}",
+        max_requests=SEARCH_RATE_LIMIT,
+        user=user
+    )
+
     check_prompt(request.question, user)
 
     query_embedding = generate_embeddings(
@@ -166,6 +215,12 @@ def ask(
     request: SearchRequest,
     user=Depends(get_current_user)
 ):
+    enforce_rate_limit(
+        key=f"ask:{user['user_id']}",
+        max_requests=ASK_RATE_LIMIT,
+        user=user
+    )
+
     check_prompt(request.question, user)
 
     query_embedding = generate_embeddings(
@@ -226,8 +281,16 @@ def ask(
         "sources": sources
     }
 
+
+# Admin-only audit logs endpoint
 @app.get("/audit-logs")
 def audit_logs(user=Depends(require_admin)):
+    enforce_rate_limit(
+        key=f"audit:{user['user_id']}",
+        max_requests=AUDIT_RATE_LIMIT,
+        user=user
+    )
+
     logs = get_audit_logs(
         tenant_id=user["tenant_id"]
     )
@@ -238,6 +301,8 @@ def audit_logs(user=Depends(require_admin)):
         "logs": logs
     }
 
+
+# Current user profile endpoint
 @app.get("/me")
 def get_me(current_user=Depends(get_current_user)):
     return {
