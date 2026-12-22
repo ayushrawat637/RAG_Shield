@@ -225,7 +225,24 @@ API tests use isolated databases and mocked AI generation.
 
 ## 📸 Screenshots
 
-Application screenshots will be added here.
+### Login Page
+![Login Page](docs/screenshots/login.png)
+
+### Authorized Admin Access
+![Admin Access](docs/screenshots/admin_access.png)
+
+### Role-Based Access Control
+![RBAC](docs/screenshots/rbac.png)
+
+### Tenant Isolation
+![Tenant Isolation](docs/screenshots/tenant_isolation.png)
+
+### Audit Logs Dashboard
+![Audit Logs](docs/screenshots/audit_logs.png)
+
+### Automated Test Coverage
+![Test Coverage](docs/screenshots/test_coverage.png)
+
 
 ## 🚧 Limitations and Future Improvements
 
